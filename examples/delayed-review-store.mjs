@@ -104,6 +104,7 @@ export const openReview = async (config, store, operationId) => {
   if (!row) throw new Error('Persist the native paused state before opening a review')
   if (row.decision_id) return row.decision_id
   const created = await kernel.createDurableDecision(config, reviewRequest(row.binding))
+  if (created.status === 'stopped') throw new Error('The agent was stopped in Pushary, so no review was opened. Open it again after the stop is lifted.')
   store.attach(operationId, created.decisionId)
   return created.decisionId
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.6
+
+The delayed review example refuses to save a review when the agent was stopped in Pushary. No change to the package code.
+
 ## 0.4.5
 
 README: what you get after you sign in, plans, and links to the integration's pages. No code changes.
