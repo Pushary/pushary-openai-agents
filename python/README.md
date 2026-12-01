@@ -24,7 +24,7 @@ Pushary hosts the phone delivery, the decision record and the [audit log](https:
 
 ```bash
 pip install pushary-openai-agents
-export PUSHARY_API_KEY=pk_xxx.sk_xxx
+export PUSHARY_API_KEY=pk_xxx.xxx
 ```
 
 ```python
