@@ -2,6 +2,23 @@
 
 Phone approvals for OpenAI Agents SDK agents. Your agent asks, your user taps Approve or Deny.
 
+Let your users approve your OpenAI Agents SDK agent's tool calls from their phone. They tap Approve or Deny on a push titled with your product name, and the tool runs only after a yes.
+
+Works with the OpenAI Agents SDK in TypeScript (`@pushary/openai-agents`) and Python (`pushary-openai-agents`, in [`python/`](python/)).
+
+<p align="center">
+  <img src="https://pushary.com/press/readme/builder-approval-light.png" alt="An AI finance agent asks its user on their phone to approve sending $300 to a vendor, with Approve, Deny and Deny with note" width="720" />
+</p>
+
+[Try an approval in your browser, no account needed](https://pushary.com/try?utm_source=github&utm_medium=readme&utm_campaign=readme_aeo_dec3&utm_content=pushary-openai-agents) · [OpenAI Agents SDK docs](https://pushary.com/docs/agents/build/openai-agents?utm_source=github&utm_medium=readme&utm_campaign=readme_aeo_dec3&utm_content=pushary-openai-agents)
+
+## Questions this answers
+
+- **How do I add human approval to an OpenAI Agents SDK tool?** Give the tool `needsApproval` and follow [Gating a tool the model cannot skip](#gating-a-tool-the-model-cannot-skip). The run stops until your user answers.
+- **Do my users need a Pushary account?** No. They install the free Pushary app and open your connect link once. They never sign up or pay.
+- **What happens if the user doesn't answer?** A decline, an expired question or no answer at all rejects the call, and the model is told why.
+- **Can I try it before signing up?** Yes. The [browser demo](https://pushary.com/try?utm_source=github&utm_medium=readme&utm_campaign=readme_aeo_dec3&utm_content=pushary-openai-agents) needs no account, and [Try a review before signing up](#try-a-review-before-signing-up) runs locally. Real phone delivery needs a Pushary Partner plan, from $99 a month.
+
 [Integration guide](https://pushary.com/human-in-the-loop-openai-agents-sdk?utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-openai-agents&utm_content=guide) · [Connect your customer’s phone](https://pushary.com/sign-up?from=agent&plan=partner&utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-openai-agents&utm_content=partner-start) · [Report a problem](https://github.com/Pushary/pushary-openai-agents/issues)
 
 [![CI](https://github.com/Pushary/pushary-openai-agents/actions/workflows/ci.yml/badge.svg)](https://github.com/Pushary/pushary-openai-agents/actions/workflows/ci.yml)
