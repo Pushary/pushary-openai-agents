@@ -117,10 +117,10 @@ For a wait longer than a request can hold, drive your own flow off `ask_human` w
 `callback_url` on `decisions.create` and resolve the signed callback:
 
 ```python
-from pushary_openai_agents import resolve_pushary_callback, SIGNATURE_HEADER
+from pushary_openai_agents import resolve_timestamped_pushary_callback, TIMESTAMPED_SIGNATURE_HEADER
 
 def callback(request):
-    cb = resolve_pushary_callback(request.body, request.headers.get(SIGNATURE_HEADER), SECRET)
+    cb = resolve_timestamped_pushary_callback(request.body, request.headers.get(TIMESTAMPED_SIGNATURE_HEADER), SECRET)
     if not cb:
         return ("bad signature", 401)
     # look up your parked run by cb["correlationId"], approve/reject, resume
@@ -136,9 +136,10 @@ For TypeScript, use `npm i @pushary/openai-agents`.
 - `ask_human(question, *, external_id, type="confirm", ...)`: blocking, returns the decision dict.
 - `pushary_needs_approval()`: a `needs_approval` predicate that routes every call to a human.
 - `resolve_pushary_interruptions(result, *, external_id, run_id="", ...)`: ask about each interruption, then approve or reject it on the run's context.
-- `resolve_pushary_callback(raw_body, signature, secret)`: verify + parse a callback for the durable path.
+- `resolve_timestamped_pushary_callback(raw_body, signature, secret)`: verify the `Pushary-Signature` header (`TIMESTAMPED_SIGNATURE_HEADER`) and parse a callback for the durable path. Refuses a body-only signature and a timestamp more than 300 seconds from now, so a captured callback cannot be replayed.
+- `resolve_pushary_callback(raw_body, signature, secret)`: the same without replay protection, kept for existing routes.
 - `create_pushary_gate(...)`: the raw fail-closed gate, for anything the helpers above do not cover.
-- `describe_answer(type, result)`, `is_affirmative(answer)`, `render_approval_question(tool, input)`, `deterministic_key(parts)`, `SIGNATURE_HEADER`.
+- `describe_answer(type, result)`, `is_affirmative(answer)`, `render_approval_question(tool, input)`, `deterministic_key(parts)`, `TIMESTAMPED_SIGNATURE_HEADER`, `SIGNATURE_HEADER`.
 
 ## Links
 

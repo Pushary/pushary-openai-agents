@@ -23,7 +23,12 @@ from __future__ import annotations
 import json
 from typing import Any, Callable, Dict, List, Optional, Union
 
-from pushary import SIGNATURE_HEADER, deterministic_key
+from pushary import (
+    SIGNATURE_HEADER,
+    TIMESTAMPED_SIGNATURE_HEADER,
+    deterministic_key,
+    verify_timestamped_webhook_signature,
+)
 from pushary.adapters import (
     AdapterKernel,
     ApprovalAsk,
@@ -34,7 +39,7 @@ from pushary.adapters import (
     resolve_pushary_callback,
 )
 
-__version__ = "0.4.3"
+__version__ = "0.5.0"
 
 __all__ = [
     "connect",
@@ -44,6 +49,7 @@ __all__ = [
     "resolve_pushary_interruptions",
     "describe_answer",
     "resolve_pushary_callback",
+    "resolve_timestamped_pushary_callback",
     "is_affirmative",
     "render_approval_question",
     "deterministic_key",
@@ -54,12 +60,29 @@ __all__ = [
     "ResolvedInterruption",
     "InterruptionOutcome",
     "SIGNATURE_HEADER",
+    "TIMESTAMPED_SIGNATURE_HEADER",
     "__version__",
 ]
 
 _DEFAULT_DESCRIPTION = (
     "Ask a real human to approve, choose, or answer. Blocks until they reply on their phone."
 )
+
+
+def resolve_timestamped_pushary_callback(
+    raw_body: Any, signature: Optional[str], secret: str
+) -> Optional[Dict[str, Any]]:
+    """Verify a callback from its ``Pushary-Signature`` header and parse it, or return None.
+
+    Refuses a body-only signature and a timestamp more than 300 seconds from now, so a
+    captured callback cannot be replayed. Read the header named by
+    ``TIMESTAMPED_SIGNATURE_HEADER``.
+    """
+
+    if not verify_timestamped_webhook_signature(raw_body, signature, secret):
+        return None
+    return resolve_pushary_callback(raw_body, signature, secret)
+
 
 _kernel = AdapterKernel("the OpenAI Agents helpers")
 
