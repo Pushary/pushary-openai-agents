@@ -21,13 +21,12 @@ the tool factory, so the core helpers work (and test) without it installed.
 from __future__ import annotations
 
 import json
-from typing import Any, Callable, Dict, List, Optional, Union
+from typing import Any, Callable, List, Optional, Union
 
 from pushary import (
     SIGNATURE_HEADER,
     TIMESTAMPED_SIGNATURE_HEADER,
     deterministic_key,
-    verify_timestamped_webhook_signature,
 )
 from pushary.adapters import (
     AdapterKernel,
@@ -37,9 +36,10 @@ from pushary.adapters import (
     is_affirmative,
     render_approval_question,
     resolve_pushary_callback,
+    resolve_timestamped_pushary_callback,
 )
 
-__version__ = "0.5.0"
+__version__ = "0.5.1"
 
 __all__ = [
     "connect",
@@ -67,21 +67,6 @@ __all__ = [
 _DEFAULT_DESCRIPTION = (
     "Ask a real human to approve, choose, or answer. Blocks until they reply on their phone."
 )
-
-
-def resolve_timestamped_pushary_callback(
-    raw_body: Any, signature: Optional[str], secret: str
-) -> Optional[Dict[str, Any]]:
-    """Verify a callback from its ``Pushary-Signature`` header and parse it, or return None.
-
-    Refuses a body-only signature and a timestamp more than 300 seconds from now, so a
-    captured callback cannot be replayed. Read the header named by
-    ``TIMESTAMPED_SIGNATURE_HEADER``.
-    """
-
-    if not verify_timestamped_webhook_signature(raw_body, signature, secret):
-        return None
-    return resolve_pushary_callback(raw_body, signature, secret)
 
 
 _kernel = AdapterKernel("the OpenAI Agents helpers")

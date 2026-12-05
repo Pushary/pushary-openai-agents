@@ -189,7 +189,8 @@ See [python/README.md](python/README.md) for the Python API.
 - `resolveTimestampedPusharyCallback(raw, signature, secret)`: verify the `Pushary-Signature` header (`TIMESTAMPED_SIGNATURE_HEADER`) and parse a callback into `{ correlationId, answer, approved, ... }`. Refuses a body-only signature and a timestamp more than 300 seconds from now.
 - `resolvePusharyCallback(raw, signature, secret)`: the same without replay protection, kept for existing routes.
 - `createPusharyGate(config)`: the raw fail-closed gate, for anything the helpers above do not cover.
-- `askExternalUser`, `describeAnswer`, `isAffirmative`, `deterministicKey`, `SIGNATURE_HEADER`.
+- `verifyTimestampedWebhookSignature(raw, signature, secret)`: the replay-protected signature check on its own, for a route that parses the body itself.
+- `askExternalUser`, `describeAnswer`, `isAffirmative`, `deterministicKey`, `TIMESTAMPED_SIGNATURE_HEADER`, `SIGNATURE_HEADER`.
 
 ## Example
 
