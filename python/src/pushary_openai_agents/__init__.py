@@ -21,7 +21,7 @@ the tool factory, so the core helpers work (and test) without it installed.
 from __future__ import annotations
 
 import json
-from typing import Any, Callable, List, Optional, Union
+from typing import Any, Callable, Dict, List, Optional, Union
 
 from pushary import (
     SIGNATURE_HEADER,
@@ -39,7 +39,7 @@ from pushary.adapters import (
     resolve_timestamped_pushary_callback,
 )
 
-__version__ = "0.5.1"
+__version__ = "0.6.0"
 
 __all__ = [
     "connect",
@@ -89,6 +89,7 @@ def pushary_tool(
     agent_name: Optional[str] = None,
     name: str = "ask_human",
     node: str = "ask-human",
+    fallback: Optional[Dict[str, Any]] = None,
 ):
     """Return an OpenAI Agents function tool bound to ``external_id``.
 
@@ -114,6 +115,7 @@ def pushary_tool(
             type=kind,
             node=node,
             agent_name=agent_name,
+            fallback=fallback,
             api_key=api_key,
             base_url=base_url,
         )
@@ -222,6 +224,7 @@ def resolve_pushary_interruptions(
     timeout_seconds: Optional[float] = None,
     require_reachable: Optional[bool] = None,
     policy: bool = True,
+    fallback: Optional[Dict[str, Any]] = None,
 ) -> InterruptionOutcome:
     """Ask a real person about every tool call the run stopped on, then approve or
     reject each one on the run state.
@@ -261,6 +264,7 @@ def resolve_pushary_interruptions(
         timeout_seconds=timeout_seconds,
         require_reachable=require_reachable,
         policy=policy,
+        fallback=fallback,
     )
     run_state = state if state is not None else result.to_state()
     resolved: List[ResolvedInterruption] = []

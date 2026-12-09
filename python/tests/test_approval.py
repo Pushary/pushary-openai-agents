@@ -100,6 +100,14 @@ class NeedsApprovalTests(unittest.TestCase):
 
 
 class ResolveInterruptionsTests(unittest.TestCase):
+    def test_sends_the_backup_person_on_each_review(self):
+        decisions = FakeDecisions([ANSWERED_YES])
+        with WithFakeClient(FakeClient(decisions)):
+            poa.resolve_pushary_interruptions(
+                FakeResult([FakeInterruption()]), external_id="user_1", run_id="run_1", policy=False, fallback={"team": {"targetKind": "role", "targetRole": "admin"}, "afterSeconds": 300},
+            )
+        self.assertEqual(decisions.ask_calls[0]["fallback"], {"team": {"targetKind": "role", "targetRole": "admin"}, "afterSeconds": 300})
+
     def test_requires_identity_before_requesting_review(self):
         decisions = FakeDecisions([ANSWERED_YES])
         with WithFakeClient(FakeClient(decisions)):

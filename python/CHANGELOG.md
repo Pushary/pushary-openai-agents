@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0
+
+``fallback`` option: also ask a backup person (one end user or a team role or member) if the end user has not answered after ``afterSeconds``. Whoever answers first decides. Off unless set; a rule's fallback still applies without it. Requires pushary 2.17.0.
+
 ## 0.5.1
 
 Callbacks are verified once. `resolve_timestamped_pushary_callback` now comes from `pushary.adapters` instead of a copy here, and it parses the body after the `Pushary-Signature` check instead of checking the signature a second time, so a callback signed close to the 300 second limit is no longer refused. `raw_body` is typed `Union[str, bytes]`. Same name, same result. Requires `pushary` 2.10.
