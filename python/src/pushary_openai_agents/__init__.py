@@ -39,7 +39,7 @@ from pushary.adapters import (
     resolve_timestamped_pushary_callback,
 )
 
-__version__ = "0.6.0"
+__version__ = "0.6.1"
 
 __all__ = [
     "connect",
