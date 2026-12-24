@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.2
+
+Security: an earlier yes can no longer approve a new tool call that arrives with the same id. Some models repeat tool call ids. Kimi names a call `functions.refund:0` or `refund:0`, so a second conversation can bring back the same id for the same action. Pushary then returned the stored answer: nobody was asked, and after a yes the tool ran. If your agent uses such a model, upgrade now.
+
+- Affected: `resolvePusharyInterruptions` without a `runId`, from 0.2.0 to 0.6.1. The person, the tool and the arguments had to match. Before 0.4.0 the arguments did not have to. A stored answer lasts as long as the decision is kept on Partner Launch, Growth and Scale, and 24 hours on other plans.
+- Also affected, with any model: hosted MCP approvals from 0.2.0 to 0.3.0. One answer covered every later call of that tool for the same person, whatever the arguments. Since 0.4.0 the adapter refuses these approvals with an error.
+- Not affected otherwise: agents that only use OpenAI, Anthropic or Google models. Those give every call a unique id.
+- Every interruption now gets its own question unless you pass a `runId`. Resolving one paused run twice still asks once.
+- If you restore a run from its saved state and resolve it again, the person is now asked again. Pass `runId` to reuse the answers that run already got. Use an id that belongs to that one run, not to the chat or the customer.
+- The run state now gets the decisions after the last question is answered. When one sub-agent makes the same call twice at once, the SDK keeps one decision for both, so a no to either call stops both.
+- Use `@openai/agents` 0.15.0 or later. Within one run, older versions reuse a yes when the model repeats an id, even for other arguments. Newer versions do that only when a sub-agent makes the identical call again.
+
 ## 0.6.1
 
 README: if your customer misses the push, Pushary can call them and take a spoken yes or no, with the call minutes each Partner tier includes. The package description says so too. No code changes.

@@ -98,12 +98,19 @@ resolve_pushary_interruptions(
 )
 ```
 
-Pass `run_id=` when you replay a run under ids you mint yourself, so the replay
-resolves to the same decisions instead of paging twice.
+Every interruption gets its own question, even when the model repeats a tool call id
+from an earlier conversation, as Kimi does with ids like `functions.refund:0`. Resolving
+one paused run again asks nobody twice. If you restore a run from its saved state and
+resolve it again, the person is asked again. Pass `run_id=` to reuse the answers that run
+already got. Use an id that belongs to that one run, not to the chat or the customer. An
+identical call that repeats its id later in that run gets the same answer.
+
+Use `openai-agents` 0.20 or later. Within one run, 0.18 and 0.19 reuse a yes when the
+model repeats an id, even for other arguments.
 
 ## Approval boundaries
 
-Set `policy=False` when a person must always approve. Bind the recipient to your authenticated customer's identity. The resolver passes complete tool arguments to the shared gate and refuses interruptions without a stable tool-call ID. Exact retries share a review; changed customer or action arguments require a new one.
+Set `policy=False` when a person must always approve. Bind the recipient to your authenticated customer's identity. The resolver passes complete tool arguments to the shared gate and refuses interruptions without a stable tool-call ID. Resolving one paused run again shares its reviews; changed customer or action arguments require a new one.
 
 The resolver is a bounded request-time helper. For delayed answers, persist the framework's run state with the decision ID, customer and exact call arguments, verify the authoritative answer, then resume only that call. Your application owns the atomic resume claim and recovery from uncertain execution. A typed answer is not authorization. Finish old pending operations with their original SDK version before upgrading the approval-key scheme to server SDK 2.1.
 

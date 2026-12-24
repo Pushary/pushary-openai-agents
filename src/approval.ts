@@ -7,8 +7,9 @@
 // of `RunToolApprovalItem` and `RunState` this needs, so the `>=0.13.0` peer floor
 // stays honest across the SDK's frequent type churn.
 
+import { randomUUID } from 'node:crypto'
 import { createPusharyGate, requirePusharyExternalId } from './core'
-import { renderApprovalQuestion, type PusharyGateConfig } from '@pushary/server/adapters'
+import { renderApprovalQuestion, type ApprovalDecision, type PusharyGateConfig } from '@pushary/server/adapters'
 import type { DecisionSubject } from '@pushary/server'
 
 /** The part of an OpenAI Agents interruption this module reads. */
@@ -20,6 +21,7 @@ export interface AgentInterruption {
     readonly arguments?: string
   }
   readonly toolName?: string
+  readonly agent?: object
 }
 
 /** The part of `RunState` this module drives. */
@@ -40,8 +42,10 @@ export interface PusharyInterruptionConfig extends PusharyGateConfig {
   /** Builds the question the human sees. Defaults to the tool name plus its arguments. */
   readonly question?: InterruptionResolver<string>
   /**
-   * Groups one run's interruptions for idempotency, so a replayed run resolves to
-   * the same decisions instead of paging twice. Defaults to `''`.
+   * Your own id for this run, never reused for another one. Resolving the run again,
+   * for example from a saved state, then reuses the answers it already got. Without
+   * it, every interruption gets its own question, even when the model repeats a tool
+   * call id from another conversation.
    */
   readonly runId?: string
   readonly subject?: InterruptionResolver<Omit<DecisionSubject, 'toolName' | 'approvalUrl'>>
@@ -77,6 +81,37 @@ const argumentsOf = (interruption: AgentInterruption): unknown => {
   }
 }
 
+const idsByState = new WeakMap<object, WeakMap<object, string>>()
+
+const sessionOf = (state: object, agent: object, runId: string | undefined): string => {
+  if (runId && String(runId).trim()) return runId
+  const ids = idsByState.get(state) ?? new WeakMap<object, string>()
+  const id = ids.get(agent) ?? randomUUID()
+  idsByState.set(state, ids.set(agent, id))
+  return id
+}
+
+interface AnsweredInterruption<TItem> {
+  readonly interruption: TItem
+  readonly toolName: string
+  readonly callId: string
+  readonly decision: ApprovalDecision
+}
+
+type Refusal = Extract<ApprovalDecision, { readonly approved: false }>
+
+const refusalOf = <TItem extends AgentInterruption>(
+  call: AnsweredInterruption<TItem>,
+  answered: readonly AnsweredInterruption<TItem>[],
+): Refusal | undefined => {
+  for (const { interruption, toolName, callId, decision } of answered) {
+    const isSameCallToTheSdk =
+      interruption.agent === call.interruption.agent && toolName === call.toolName && callId === call.callId
+    if (isSameCallToTheSdk && !decision.approved) return decision
+  }
+  return undefined
+}
+
 /**
  * A `needsApproval` predicate that always routes the call to a human.
  *
@@ -107,8 +142,11 @@ export const pusharyNeedsApproval = (): (() => Promise<boolean>) => async () => 
  * }
  * ```
  *
- * Interruptions are resolved one at a time, in order, so a person answering on a
- * phone sees one question at a time rather than a burst of them.
+ * Interruptions are asked about one at a time, in order, so a person answering on a
+ * phone sees one question at a time rather than a burst of them. The run state gets
+ * the decisions once every question is answered. When one sub-agent makes the same
+ * call twice at once, the SDK keeps one decision for both, so a no to either call
+ * stops both.
  */
 export const resolvePusharyInterruptions = async <TItem extends AgentInterruption>(
   config: PusharyInterruptionConfig,
@@ -121,7 +159,7 @@ export const resolvePusharyInterruptions = async <TItem extends AgentInterruptio
   const buildQuestion =
     config.question ??
     ((item: AgentInterruption) => renderApprovalQuestion(toolNameOf(item), argumentsOf(item)))
-  const resolved: ResolvedInterruption[] = []
+  const answered: AnsweredInterruption<TItem>[] = []
 
   for (const interruption of run.interruptions ?? []) {
     const toolName = toolNameOf(interruption)
@@ -131,23 +169,31 @@ export const resolvePusharyInterruptions = async <TItem extends AgentInterruptio
       typeof config.externalId === 'function'
         ? config.externalId(interruption)
         : config.externalId
+    const repeats = answered.filter((earlier) => earlier.toolName === toolName && earlier.callId === callId).length
 
     const decision = await gate({
       ...config.subject?.(interruption),
       input: argumentsOf(interruption),
       toolName,
-      callId,
-      sessionId: config.runId ?? '',
+      callId: repeats ? `${callId}:${repeats}` : callId,
+      sessionId: sessionOf(run.state, interruption.agent ?? run.state, config.runId),
       question: buildQuestion(interruption),
       externalId: requirePusharyExternalId(configured),
     })
 
-    if (decision.approved) {
+    answered.push({ interruption, toolName, callId, decision })
+  }
+
+  const resolved: ResolvedInterruption[] = []
+  for (const call of answered) {
+    const { interruption, toolName, callId } = call
+    const refusal = refusalOf(call, answered)
+    if (refusal === undefined) {
       run.state.approve(interruption)
       resolved.push({ toolName, callId, approved: true })
     } else {
-      run.state.reject(interruption, { message: decision.reason })
-      resolved.push({ toolName, callId, approved: false, reason: decision.reason })
+      run.state.reject(interruption, { message: refusal.reason })
+      resolved.push({ toolName, callId, approved: false, reason: refusal.reason })
     }
   }
 

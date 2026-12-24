@@ -21,7 +21,9 @@ the tool factory, so the core helpers work (and test) without it installed.
 from __future__ import annotations
 
 import json
-from typing import Any, Callable, Dict, List, Optional, Union
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+from uuid import uuid4
+from weakref import WeakKeyDictionary
 
 from pushary import (
     SIGNATURE_HEADER,
@@ -39,7 +41,7 @@ from pushary.adapters import (
     resolve_timestamped_pushary_callback,
 )
 
-__version__ = "0.6.1"
+__version__ = "0.6.2"
 
 __all__ = [
     "connect",
@@ -210,6 +212,19 @@ def _call_id_of(interruption: Any) -> str:
     return call_id
 
 
+_run_by_interruption: WeakKeyDictionary[Any, str] = WeakKeyDictionary()
+
+
+def _run_of(interruption: Any, run_id: Optional[str]) -> str:
+    if run_id and str(run_id).strip():
+        return run_id
+    own_run = uuid4().hex
+    try:
+        return _run_by_interruption.setdefault(interruption, own_run)
+    except TypeError:
+        return own_run
+
+
 def resolve_pushary_interruptions(
     result: Any,
     *,
@@ -252,8 +267,16 @@ def resolve_pushary_interruptions(
     Pass ``state`` to drive a state you already built; by default one is taken from
     ``result.to_state()``.
 
-    Interruptions are resolved one at a time, in order, so a person answering on a
-    phone sees one question at a time rather than a burst of them.
+    ``run_id`` is your own id for this run, never reused for another one. Resolving the
+    run again, for example from a saved state, then reuses the answers it already got.
+    Without it, every interruption gets its own question, even when the model repeats a
+    tool call id from another conversation.
+
+    Interruptions are asked about one at a time, in order, so a person answering on a
+    phone sees one question at a time rather than a burst of them. The run state gets
+    the decisions once every question is answered, refusals last. When sub-agents
+    repeat a call id side by side, older SDK versions hold one decision for all of
+    them, so a no to one is then a no to all.
     """
 
     gate = _kernel.create_gate(
@@ -267,19 +290,20 @@ def resolve_pushary_interruptions(
         fallback=fallback,
     )
     run_state = state if state is not None else result.to_state()
-    resolved: List[ResolvedInterruption] = []
+    answered: List[Tuple[Any, ResolvedInterruption]] = []
 
     for interruption in getattr(result, "interruptions", None) or []:
         tool_name = _tool_name_of(interruption)
         call_id = _call_id_of(interruption)
         configured = external_id(interruption) if callable(external_id) else external_id
+        repeats = sum((earlier.tool_name, earlier.call_id) == (tool_name, call_id) for _, earlier in answered)
 
         decision = gate(
             ApprovalAsk(
                 tool_name=tool_name,
                 input=_arguments_of(interruption),
-                call_id=call_id,
-                session_id=run_id,
+                call_id=f"{call_id}:{repeats}" if repeats else call_id,
+                session_id=_run_of(interruption, run_id),
                 question=(
                     question(interruption)
                     if question
@@ -289,11 +313,14 @@ def resolve_pushary_interruptions(
             )
         )
 
-        if decision.approved:
-            run_state.approve(interruption)
-            resolved.append(ResolvedInterruption(tool_name, call_id, True))
-        else:
-            run_state.reject(interruption, rejection_message=decision.reason)
-            resolved.append(ResolvedInterruption(tool_name, call_id, False, decision.reason))
+        reason = None if decision.approved else decision.reason
+        answered.append((interruption, ResolvedInterruption(tool_name, call_id, decision.approved, reason)))
 
-    return InterruptionOutcome(resolved, run_state)
+    for interruption, call in answered:
+        if call.approved:
+            run_state.approve(interruption)
+    for interruption, call in answered:
+        if not call.approved:
+            run_state.reject(interruption, rejection_message=call.reason)
+
+    return InterruptionOutcome([call for _, call in answered], run_state)
